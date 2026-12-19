@@ -32,7 +32,7 @@ export function DemoPanel({ tripId, token, current }: { tripId: string; token: s
   return (
     <section className="card demo-panel">
       <button className="demo-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        Demo scenarios {open ? "▾" : "▸"}
+        Demo scenarios {open ? "(hide)" : "(show)"}
       </button>
       {open && (
         <>

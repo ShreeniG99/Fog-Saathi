@@ -1,4 +1,3 @@
-import type { Lang } from "./i18n.ts";
 
 // Voice alerts use the phone's own speech engine. Browsers only allow sound after a tap,
 // so unlockAudio() must run inside the Start tap (and the lobby's sound test).
@@ -59,23 +58,19 @@ export function chime(level: Level) {
   });
 }
 
-function pickVoice(lang: Lang) {
+/** Prefer an Indian English voice, then any English voice. */
+function pickVoice() {
   if (!("speechSynthesis" in window)) return undefined;
   const voices = speechSynthesis.getVoices();
-  const want = lang === "hi" ? ["hi-IN", "hi"] : ["en-IN", "en-GB", "en-US", "en"];
-  for (const tag of want) {
+  for (const tag of ["en-IN", "en-GB", "en-US", "en"]) {
     const v = voices.find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(tag.toLowerCase()));
     if (v) return v;
   }
   return undefined;
 }
 
-export function hasVoiceFor(lang: Lang) {
-  return !!pickVoice(lang);
-}
-
 /** Speak once. Critical alerts interrupt whatever is being said. */
-export function announce(text: string, lang: Lang, level: Level = "warn") {
+export function announce(text: string, level: Level = "warn") {
   if (!unlocked) return;
   if (level !== "info" && "vibrate" in navigator) {
     navigator.vibrate(level === "critical" ? [400, 150, 400, 150, 400] : [250, 120, 250]);
@@ -84,9 +79,9 @@ export function announce(text: string, lang: Lang, level: Level = "warn") {
   if (!("speechSynthesis" in window)) return;
   if (level === "critical") speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  const voice = pickVoice(lang);
+  const voice = pickVoice();
   if (voice) u.voice = voice;
-  u.lang = voice?.lang ?? (lang === "hi" ? "hi-IN" : "en-IN");
+  u.lang = voice?.lang ?? "en-IN";
   u.rate = 0.95;
   u.volume = 1;
   setTimeout(() => speechSynthesis.speak(u), level === "critical" ? 650 : 450);

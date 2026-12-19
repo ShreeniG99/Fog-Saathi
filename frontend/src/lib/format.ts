@@ -1,11 +1,11 @@
 export function metres(m: number | undefined) {
-  if (m === undefined || !Number.isFinite(m)) return "–";
+  if (m === undefined || !Number.isFinite(m)) return "--";
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
   return `${(m / 1000).toFixed(m < 10_000 ? 1 : 0)} km`;
 }
 
 export function speed(kph: number | undefined) {
-  if (kph === undefined || !Number.isFinite(kph)) return "–";
+  if (kph === undefined || !Number.isFinite(kph)) return "--";
   return `${Math.round(kph)} km/h`;
 }
 

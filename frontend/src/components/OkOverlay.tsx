@@ -1,5 +1,5 @@
 import { ESCALATION_MS, type Alert } from "../../../shared/contract.ts";
-import { label, useLang } from "../lib/i18n.ts";
+import { label } from "../lib/copy.ts";
 
 const reason: Record<string, string> = {
   UNEXPECTED_STOP: "You've been stopped for a while.",
@@ -22,7 +22,6 @@ export function OkOverlay({
   serverNow: number;
   onOk: () => void;
 }) {
-  const lang = useLang();
   const left = Math.max(0, alert.at + ESCALATION_MS - serverNow);
   const secs = Math.ceil(left / 1000);
   const fraction = left / ESCALATION_MS;
@@ -31,7 +30,7 @@ export function OkOverlay({
   const C = 2 * Math.PI * R;
   return (
     <div className={`overlay ok-overlay ${escalated ? "escalated" : ""}`} role="alertdialog" aria-modal="true" aria-labelledby="ok-title">
-      <h1 id="ok-title">{lang === "hi" ? "क्या आप ठीक हैं?" : "Are you OK?"}</h1>
+      <h1 id="ok-title">Are you OK?</h1>
       <p className="reason">{reason[alert.type] ?? ""}</p>
       <div className="ring">
         <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -48,7 +47,7 @@ export function OkOverlay({
         <span className="ring-num">{escalated ? "!" : secs}</span>
       </div>
       <button className="ok-btn" onClick={onOk} autoFocus>
-        {label.imOk(lang)}
+        {label.imOk}
       </button>
       <p className="consequence">
         {escalated

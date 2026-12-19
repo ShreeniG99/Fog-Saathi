@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ServerMessage, Snapshot } from "../../../shared/contract.ts";
 import { api, ApiProblem, type TripAction } from "./api.ts";
 import { CHECK_IN_TYPES, findStoppedAhead, type StoppedAhead } from "./convoy.ts";
-import { getLang, say } from "./i18n.ts";
+import { say } from "./copy.ts";
 import { forgetSession, loadSession } from "./session.ts";
 import { RideSocket, type SocketStatus } from "./socket.ts";
 import { Tracker, type LocalFix } from "./tracker.ts";
@@ -21,11 +21,10 @@ class Announcer {
   private say(key: string, text: string, level: Level) {
     if (this.spoken.has(key)) return;
     this.spoken.add(key);
-    announce(text, getLang(), level);
+    announce(text, level);
   }
 
   snapshot(prev: Snapshot | undefined, next: Snapshot, meId: string) {
-    const lang = getLang();
     const names = new Map<string, string>();
     for (const r of [...(prev?.riders ?? []), ...next.riders]) names.set(r.participantId, r.name);
     const name = (id: string) => names.get(id) ?? "A member";
@@ -44,26 +43,26 @@ class Announcer {
     for (const a of next.alerts) {
       if (a.participantId === meId && a.type !== "GROUP_OUTAGE") {
         if (!a.acknowledgedAt && CHECK_IN_TYPES.includes(a.type)) {
-          this.say(`${a.id}:self`, say.areYouOk(lang), "critical");
-          if (a.escalatedAt) this.say(`${a.id}:self-esc`, say.areYouOk(lang), "critical");
+          this.say(`${a.id}:self`, say.areYouOk(), "critical");
+          if (a.escalatedAt) this.say(`${a.id}:self-esc`, say.areYouOk(), "critical");
         }
         continue;
       }
       if (a.type === "FALLING_BEHIND" || QUIET_TYPES.has(a.type)) {
-        this.say(`${a.id}:open`, say.alert(a.type, name(a.participantId), lang), "info");
+        this.say(`${a.id}:open`, say.alert(a.type, name(a.participantId)), "info");
         continue;
       }
       this.say(
         `${a.id}:open`,
-        say.alert(a.type, name(a.participantId), lang),
+        say.alert(a.type, name(a.participantId)),
         CRITICAL_TYPES.has(a.type) ? "critical" : "warn",
       );
       if (a.acknowledgedAt && a.acknowledgedBy === a.participantId)
-        this.say(`${a.id}:ack`, say.ok(name(a.participantId), lang), "info");
+        this.say(`${a.id}:ack`, say.ok(name(a.participantId)), "info");
       else if (a.escalatedAt && !a.acknowledgedAt)
         this.say(
           `${a.id}:esc`,
-          say.escalated(name(a.participantId), a.notification === "SIMULATED", lang),
+          say.escalated(name(a.participantId), a.notification === "SIMULATED"),
           "critical",
         );
     }
@@ -71,24 +70,23 @@ class Announcer {
     for (const old of prev?.alerts ?? []) {
       if (next.alerts.some((a) => a.id === old.id)) continue;
       if (old.type === "SIGNAL_LOST" && old.participantId !== meId)
-        this.say(`${old.id}:back`, say.backInContact(name(old.participantId), lang), "info");
-      if (old.type === "GROUP_OUTAGE") this.say(`${old.id}:back`, say.groupBack(lang), "info");
+        this.say(`${old.id}:back`, say.backInContact(name(old.participantId)), "info");
+      if (old.type === "GROUP_OUTAGE") this.say(`${old.id}:back`, say.groupBack(), "info");
     }
 
     if (prev?.status === "ACTIVE" && next.status === "COMPLETED")
-      this.say(`${next.tripId}:ended`, say.ended(lang), "info");
+      this.say(`${next.tripId}:ended`, say.ended(), "info");
   }
 
   stoppedAhead(list: StoppedAhead[]) {
-    const lang = getLang();
     for (const s of list) {
       const first = this.firstAhead.get(s.key);
       if (first === undefined) {
         this.firstAhead.set(s.key, s.metres);
-        this.say(`ahead:${s.key}`, say.stoppedAhead(s.rider.name, s.metres, lang), "warn");
+        this.say(`ahead:${s.key}`, say.stoppedAhead(s.rider.name, s.metres), "warn");
       } else if (first >= 450 && s.metres < 300) {
         // Remind once more when close.
-        this.say(`ahead-near:${s.key}`, say.stoppedAhead(s.rider.name, s.metres, lang), "warn");
+        this.say(`ahead-near:${s.key}`, say.stoppedAhead(s.rider.name, s.metres), "warn");
       }
     }
   }
@@ -228,7 +226,7 @@ export function useRide(tripId: string) {
     }
     tracker.current?.start();
     setTracking(true);
-    announcer.current.speak(`${tripId}:started`, say.started(getLang()), "info");
+    announcer.current.speak(`${tripId}:started`, say.started(), "info");
   }, [tripId]);
 
   const act = useCallback(

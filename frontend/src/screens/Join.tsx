@@ -3,7 +3,7 @@ import type { InvitePreview } from "../../../shared/contract.ts";
 import { api } from "../lib/api.ts";
 import { navigate } from "../lib/router.ts";
 import { saveSession } from "../lib/session.ts";
-import { Brand, LangToggle } from "../components/Brand.tsx";
+import { Brand } from "../components/Brand.tsx";
 import { ContactField, contactPayload, type ContactValue } from "../components/ContactField.tsx";
 
 export function Join({ code }: { code: string }) {
@@ -38,7 +38,6 @@ export function Join({ code }: { code: string }) {
     <main className="page">
       <header className="topbar">
         <Brand />
-        <LangToggle />
       </header>
 
       {loadError ? (

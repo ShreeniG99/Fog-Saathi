@@ -1,6 +1,6 @@
 import type { Alert, EmergencyEvent } from "../../../shared/contract.ts";
 import { alertTone } from "../lib/convoy.ts";
-import { say, useLang } from "../lib/i18n.ts";
+import { say } from "../lib/copy.ts";
 import { ago, clock } from "../lib/format.ts";
 
 const smsText: Record<EmergencyEvent["status"], string> = {
@@ -26,17 +26,16 @@ export function AlertCard({
   canAck?: boolean;
   onAck?: () => void;
 }) {
-  const lang = useLang();
   const tone = alertTone(alert);
   const where = alert.lastKnown ?? alert.evidence;
   return (
     <article className={`alert-card ${tone}`} role="alert">
       <p className="alert-title">
         {alert.acknowledgedAt
-          ? say.ok(name, lang)
+          ? say.ok(name)
           : alert.escalatedAt && alert.type !== "GROUP_OUTAGE"
-            ? say.escalated(name, alert.notification === "SIMULATED", lang)
-            : say.alert(alert.type, name, lang)}
+            ? say.escalated(name, alert.notification === "SIMULATED")
+            : say.alert(alert.type, name)}
       </p>
       <p className="alert-meta">
         {ago(serverNow - alert.at)} ago

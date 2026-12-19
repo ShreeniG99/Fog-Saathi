@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { inviteLink } from "../lib/session.ts";
+import { Icon } from "./Icon.tsx";
 
 export function ShareCard({ inviteCode, rideName }: { inviteCode: string; rideName: string }) {
   const link = inviteLink(inviteCode);
@@ -36,26 +37,27 @@ export function ShareCard({ inviteCode, rideName }: { inviteCode: string; rideNa
   return (
     <section className="card share">
       <h2>Invite your group</h2>
-      <p className="muted">Send this link to one person in each car — a passenger, not the driver.</p>
+      <p className="muted">Send this link to one passenger in each car. Never the driver.</p>
       <a
-        className="btn whatsapp big"
+        className="btn primary big"
         href={`https://wa.me/?text=${encodeURIComponent(message)}`}
         target="_blank"
         rel="noreferrer"
       >
-        Share on WhatsApp
+        <Icon name="chat" />
+        <span>Share on WhatsApp</span>
       </a>
       <div className="row">
         {"share" in navigator && (
           <button className="btn ghost" onClick={share}>
-            More apps…
+            <Icon name="share" size={18} /> More
           </button>
         )}
         <button className="btn ghost" onClick={copy}>
-          {copied ? "Copied ✓" : "Copy link"}
+          <Icon name={copied ? "check" : "copy"} size={18} /> {copied ? "Copied" : "Copy"}
         </button>
         <button className="btn ghost" onClick={() => setShowQr((v) => !v)}>
-          {showQr ? "Hide QR" : "Show QR"}
+          <Icon name="qr" size={18} /> {showQr ? "Hide" : "QR"}
         </button>
       </div>
       {showQr && (

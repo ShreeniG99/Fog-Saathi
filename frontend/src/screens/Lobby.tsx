@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Snapshot } from "../../../shared/contract.ts";
 import type { Ride } from "../lib/useRide.ts";
-import { getLang, say } from "../lib/i18n.ts";
+import { say } from "../lib/copy.ts";
 import { requestLocation } from "../lib/tracker.ts";
-import { announce, hasVoiceFor, unlockAudio } from "../lib/voice.ts";
+import { announce, unlockAudio } from "../lib/voice.ts";
 import { keepAwake, useAwake, wakeLockSupported } from "../lib/wakelock.ts";
 import { initials } from "../lib/format.ts";
-import { Brand, LangToggle } from "../components/Brand.tsx";
+import { Brand } from "../components/Brand.tsx";
 import { ShareCard } from "../components/ShareCard.tsx";
 
 type Check = "todo" | "ok" | "fail";
@@ -43,7 +43,7 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
 
   function testSound() {
     unlockAudio();
-    announce(say.soundCheck(getLang()), getLang(), "info");
+    announce(say.soundCheck(), "info");
     setSound("ok");
   }
 
@@ -51,7 +51,6 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
     <main className="page">
       <header className="topbar">
         <Brand />
-        <LangToggle />
       </header>
 
       <section className="ride-title">
@@ -86,8 +85,7 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
             <div>
               <b>Sound</b>
               <p className="muted">
-                Turn the volume up. Alerts are spoken out loud
-                {sound === "ok" && !hasVoiceFor(getLang()) ? " (no voice for this language on this phone, using default)" : ""}.
+                Turn the volume up. Alerts are spoken out loud.
               </p>
             </div>
             <button className="btn small" onClick={testSound}>
@@ -124,7 +122,7 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
           className={`btn big ${mine?.ready ? "ghost" : "primary"}`}
           onClick={() => ride.act("ready", { ready: !mine?.ready })}
         >
-          {mine?.ready ? "✓ Ready — tap to undo" : "I'm ready"}
+          {mine?.ready ? "Ready. Tap to undo" : "I'm ready"}
         </button>
       </section>
 
@@ -141,7 +139,7 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
                 {r.participantId === me && <span className="muted"> (you)</span>}
                 {r.role === "ORGANIZER" && <span className="tag">Organizer</span>}
               </span>
-              <span className={r.ready ? "status ok" : "status"}>{r.ready ? "Ready" : "Not ready"}</span>
+              <span className={r.ready ? "member-status ok" : "member-status"}>{r.ready ? "Ready" : "Not ready"}</span>
             </li>
           ))}
         </ul>

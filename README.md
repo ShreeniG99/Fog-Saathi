@@ -34,7 +34,7 @@ Open the page, tap **Try a demo ride with 3 cars**, then use the demo scenario b
   kept, never a backlog, because the server rejects stale fixes anyway.
 - **Stopped ahead** (main feature) is worked out on each phone: a member stopped for 10 s or more,
   this phone moving, the stopped car within 1 km ahead (by road progress, else direction of travel).
-- **Voice:** the phone's built-in speech in Indian English or Hindi, unlocked by the Start tap.
+- **Voice:** the phone's built-in speech in Indian English, unlocked by the Start tap.
 - **Screen:** Wake Lock is requested at Start and again whenever the page becomes visible.
 
 For AWS, build with `VITE_API_BASE` (HTTP API URL) and `VITE_WS_URL` (WebSocket URL) set.
