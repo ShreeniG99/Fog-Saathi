@@ -1,0 +1,35 @@
+{
+  "name": "fogsaathi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "FogSaathi watches the group so drivers don't have to.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "tsx backend/local.ts --dev",
+    "build": "vite build frontend",
+    "start": "tsx backend/local.ts",
+    "typecheck": "tsc --noEmit -p frontend"
+  },
+  "dependencies": {
+    "@aws-sdk/client-apigatewaymanagementapi": "^3.700.0",
+    "@aws-sdk/client-dynamodb": "^3.700.0",
+    "@aws-sdk/client-sqs": "^3.700.0",
+    "@aws-sdk/lib-dynamodb": "^3.700.0",
+    "qrcode-generator": "^1.5.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}
