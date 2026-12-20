@@ -88,10 +88,12 @@ export function drive(t: Trip, now: number) {
       lag = ravi && t.demo === "lag",
       jammed = ravi && t.demo === "traffic";
     const stopped = t.demo === "break" || (ravi && t.demo === "stop");
+    // On a group break the cars park near each other so the group pause rule applies.
+    const offsets = t.demo === "break" ? [0, -40, 45] : [0, -235, 225];
     const m =
       ((12 * (stopped || lost ? start : elapsed)) % 15500) +
       2450 +
-      [0, -235, 225][i] -
+      offsets[i] -
       (lag ? 1100 : 0);
     const [latitude, longitude] = onRoad(m);
     Object.assign(s, {
@@ -102,9 +104,9 @@ export function drive(t: Trip, now: number) {
         speed: stopped ? 0 : 12,
         heading: null,
         accuracy: 5,
-        timestamp: lost ? t.modeSince! - 46000 : now,
+        timestamp: lost ? t.modeSince! - 91000 : now,
       },
-      lastHeartbeatAt: lost ? t.modeSince! - 46000 : now,
+      lastHeartbeatAt: lost ? t.modeSince! - 91000 : now,
       speedKph: stopped ? 0 : jammed ? 7 : 43.2,
       motion: stopped ? "STOPPED" : "MOVING",
       traffic: jammed ? "JAMMED" : "CLEAR",

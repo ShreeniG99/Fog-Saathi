@@ -192,7 +192,8 @@ export function useRide(tripId: string) {
     return () => clearInterval(t);
   }, [session, serverNow]);
 
-  // Tracking stops when the page is hidden; tell the user how long it was off.
+  // Browsers may hold GPS while the page is hidden. Short app switches are normal:
+  // only tell the user when location was off for a long time, and resume at once.
   useEffect(() => {
     let hiddenAt: number | undefined;
     const onVis = () => {
@@ -201,7 +202,7 @@ export function useRide(tripId: string) {
       else if (hiddenAt) {
         const gap = Date.now() - hiddenAt;
         hiddenAt = undefined;
-        if (gap > 5_000) setPausedFor(gap);
+        if (gap > 30_000) setPausedFor(gap);
         tracker.current?.resume();
       }
     };

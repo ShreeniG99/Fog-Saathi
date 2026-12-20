@@ -11,7 +11,13 @@ const viewText = (r: SnapshotRider, v: RiderView, now: number) => {
     case "stopped":
       return r.stoppedSince ? `Stopped · ${ago(now - r.stoppedSince)}` : "Stopped";
     case "paused":
-      return r.pause === "fuel" ? "Fuel stop" : "On a break";
+      return r.pause === "fuel"
+        ? "Fuel stop"
+        : r.pause === "break"
+          ? "On a break"
+          : r.venue
+            ? `${r.venue.kind === "fuel" ? "At fuel station" : "Near break spot"} · ${r.venue.name}`
+            : "On a break";
     case "lost":
       return `Lost contact${r.lastHeartbeatAt ? ` · ${ago(now - r.lastHeartbeatAt)} ago` : ""}`;
     case "stale":
@@ -57,7 +63,12 @@ export function ConvoyStrip({
                   {r.name}
                   {r.participantId === meId && <span className="you">You</span>}
                 </span>
-                <span className="car-state">{viewText(r, v, now)}</span>
+                <span className="car-state">
+                  {viewText(r, v, now)}
+                  {r.fix && r.sharing && !r.signalLost && (
+                    <small className="gps-acc">GPS ±{Math.round(r.fix.accuracy)} m</small>
+                  )}
+                </span>
               </div>
               {hasGap && (
                 <div className={`gap ${gapToNextM! > 1000 ? "wide" : ""}`}>

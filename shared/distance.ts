@@ -14,6 +14,17 @@ export function distance(a: Point, b: Point): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Length of a route of [lat, lng] points in metres. */
+export function routeMetres(route: [number, number][]): number {
+  let total = 0;
+  for (let i = 1; i < route.length; i++)
+    total += distance(
+      { latitude: route[i - 1][0], longitude: route[i - 1][1] },
+      { latitude: route[i][0], longitude: route[i][1] },
+    );
+  return total;
+}
+
 /** Initial bearing from a to b in degrees, 0–360 (0 = north). */
 export function bearing(a: Point, b: Point): number {
   const φ1 = rad(a.latitude);

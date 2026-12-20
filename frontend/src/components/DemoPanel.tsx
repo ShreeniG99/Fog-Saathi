@@ -17,7 +17,7 @@ const scenes: { mode: DemoMode; label: string }[] = [
   { mode: "outage", label: "Everyone offline" },
 ];
 
-/** Drives the simulated three-car ride for testing and the demo video. */
+/** Drives the simulated three-bike ride for testing and the demo video. */
 export function DemoPanel({ tripId, token, current }: { tripId: string; token: string; current?: DemoMode }) {
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string>();
@@ -48,7 +48,7 @@ export function DemoPanel({ tripId, token, current }: { tripId: string; token: s
             ))}
           </div>
           {error && <p className="error">{error}</p>}
-          <p className="fine">You are Nikhil. Ravi and Surya are simulated cars on a sample road.</p>
+          <p className="fine">You are Nikhil. Ravi and Surya are simulated bikes on a sample road.</p>
         </>
       )}
     </section>

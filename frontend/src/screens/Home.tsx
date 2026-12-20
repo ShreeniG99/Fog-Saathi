@@ -90,7 +90,7 @@ export function Home() {
           <span className="neon">Even when you can't see.</span>
         </h1>
         <p className="lede">
-          FogSaathi watches every car in your group and stays silent until one of you stops, falls
+          FogSaathi watches every bike in your group and stays silent until one of you stops, falls
           behind or goes quiet. Then it speaks up.
         </p>
         <ConvoyArt />
@@ -158,7 +158,7 @@ export function Home() {
         </span>
         <span className="grow">
           <b>{busy === "demo" ? "Starting demo" : "Watch a demo ride"}</b>
-          <span className="muted small">Three simulated cars on a real road</span>
+          <span className="muted small">Three simulated bikes on a real road</span>
         </span>
         <Icon name="arrow" />
       </button>

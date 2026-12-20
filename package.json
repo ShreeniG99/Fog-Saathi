@@ -3,37 +3,43 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "FogSaathi watches the group so drivers don't have to.",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "tsx backend/local.ts --dev",
-    "build": "vite build frontend",
-    "start": "tsx backend/local.ts",
-    "typecheck": "tsc --noEmit -p frontend"
+    "dev": "node --import tsx backend/local.ts --dev",
+    "start": "node dist/local.cjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/core.test.ts",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "format": "prettier --write \"backend/**/*.ts\" \"shared/**/*.ts\" \"frontend/src/**/*.{ts,tsx,css}\" \"tests/*.{ts,mjs}\" \"scripts/*.mjs\""
   },
   "dependencies": {
-    "@aws-sdk/client-apigatewaymanagementapi": "^3.700.0",
-    "@aws-sdk/client-dynamodb": "^3.700.0",
-    "@aws-sdk/client-sqs": "^3.700.0",
-    "@aws-sdk/lib-dynamodb": "^3.700.0",
+    "@aws-sdk/client-apigatewaymanagementapi": "^3.1193.0",
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/client-sqs": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/space-grotesk": "^5.3.1",
-    "leaflet": "^1.9.4",
+    "leaflet": "1.9.4",
     "qrcode-generator": "^1.5.2",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "ws": "^8.18.0"
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "ws": "^8.19.0"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.23",
-    "@types/node": "^22.10.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@types/ws": "^8.5.13",
-    "tsx": "^4.19.0",
-    "typescript": "^5.7.0",
-    "vite": "^6.0.0"
+    "@types/leaflet": "^1.9.18",
+    "@types/node": "^22.15.30",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.27.3",
+    "playwright-core": "^1.58.1",
+    "prettier": "^3.6.2",
+    "tsx": "^4.21.0",
+    "typescript": "5.9.3",
+    "vite": "^7.3.1",
+    "yaml": "^2.9.1"
   }
 }

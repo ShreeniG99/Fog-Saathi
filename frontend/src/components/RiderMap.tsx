@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { Alert, LatLng, SnapshotRider, Stop } from "../../../shared/contract.ts";
+import type { Alert, IntelPair, LatLng, SnapshotRider, Stop } from "../../../shared/contract.ts";
 import { riderView } from "../lib/convoy.ts";
 import { initials, speed } from "../lib/format.ts";
 import { Icon } from "./Icon.tsx";
@@ -43,24 +43,35 @@ export function RiderMap({
   alerts,
   route,
   stops,
+  pairs,
   now,
+  picking,
+  onPick,
 }: {
   riders: SnapshotRider[];
   meId: string;
   alerts: Alert[];
   route?: LatLng[];
   stops: Stop[];
+  pairs?: IntelPair[];
   now: number;
+  picking?: boolean;
+  onPick?: (latitude: number, longitude: number) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const markers = useRef(new Map<string, L.Marker>());
   const stopMarkers = useRef(new Map<string, L.Marker>());
   const routeLine = useRef<L.Polyline | null>(null);
+  const pairLayer = useRef<L.LayerGroup | null>(null);
   const [follow, setFollow] = useState(true);
   const followRef = useRef(true);
   followRef.current = follow;
   const fitted = useRef(false);
+  const pickingRef = useRef(false);
+  pickingRef.current = !!picking;
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
   // Create the map once.
   useEffect(() => {
@@ -79,6 +90,10 @@ export function RiderMap({
       // Only a person's gesture stops following, not our own fitBounds.
       if ((e as L.LeafletEvent & { originalEvent?: Event }).originalEvent || e.type === "dragstart") setFollow(false);
     });
+    m.on("click", (e: L.LeafletMouseEvent) => {
+      if (pickingRef.current) onPickRef.current?.(e.latlng.lat, e.latlng.lng);
+    });
+    pairLayer.current = L.layerGroup().addTo(m);
     map.current = m;
     return () => {
       m.remove();
@@ -86,6 +101,7 @@ export function RiderMap({
       markers.current.clear();
       stopMarkers.current.clear();
       routeLine.current = null;
+      pairLayer.current = null;
     };
   }, []);
 
@@ -110,6 +126,36 @@ export function RiderMap({
     }
     for (const [id, mk] of stopMarkers.current) if (!seen.has(id)) (mk.remove(), stopMarkers.current.delete(id));
   }, [stops]);
+
+  // Distance between every pair of sharing riders, from the backend intelligence report.
+  useEffect(() => {
+    const group = pairLayer.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!pairs?.length) return;
+    const fixes = new Map(riders.map((r) => [r.participantId, r.fix]));
+    for (const p of pairs) {
+      const a = fixes.get(p.from);
+      const b = fixes.get(p.to);
+      if (!a || !b) continue;
+      L.polyline(
+        [
+          [a.latitude, a.longitude],
+          [b.latitude, b.longitude],
+        ],
+        { color: "#c8ff3e", weight: 1.5, opacity: 0.55, dashArray: "3 7", interactive: false },
+      ).addTo(group);
+      L.marker([(a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2], {
+        icon: L.divIcon({
+          className: "",
+          html: `<div class="pair-tag">${Math.round(p.metres)} m</div>`,
+          iconSize: [0, 0],
+        }),
+        interactive: false,
+        keyboard: false,
+      }).addTo(group);
+    }
+  }, [riders, pairs]);
 
   // Riders.
   useEffect(() => {
@@ -149,7 +195,7 @@ export function RiderMap({
 
   const hasPositions = riders.some((r) => r.fix);
   return (
-    <div className="map-shell">
+    <div className={`map-shell${picking ? " picking" : ""}`}>
       <div ref={el} className="map" />
       {!hasPositions && <div className="map-empty">Waiting for the first GPS positions</div>}
       {!follow && (

@@ -17,7 +17,7 @@ export function StartGate({ ride, snap }: { ride: Ride; snap: Snapshot }) {
       <section className="gate-body">
         <p className="kicker">{snap.demo ? "Demo ride" : "Your ride has started"}</p>
         <h1>{snap.name}</h1>
-        <p className="muted">{snap.riders.length} cars in this group</p>
+        <p className="muted">{snap.riders.length} bikes in this group</p>
         <button className="start-btn" onClick={ride.begin}>
           <span className="start-ring" aria-hidden="true" />
           <span className="start-label">Start</span>

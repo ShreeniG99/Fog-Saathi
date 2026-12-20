@@ -37,7 +37,7 @@ export function ShareCard({ inviteCode, rideName }: { inviteCode: string; rideNa
   return (
     <section className="card share">
       <h2>Invite your group</h2>
-      <p className="muted">Send this link to one passenger in each car. Never the driver.</p>
+      <p className="muted">Send this link to one passenger on each bike. Never the driver.</p>
       <a
         className="btn primary big"
         href={`https://wa.me/?text=${encodeURIComponent(message)}`}

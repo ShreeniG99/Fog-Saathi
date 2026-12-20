@@ -113,7 +113,7 @@ export function Lobby({ ride, snap }: { ride: Ride; snap: Snapshot }) {
             <div>
               <b>Charger</b>
               <p className="muted">
-                {charging ? "Charging. Good." : "Plug the phone into the car charger before you leave."}
+                {charging ? "Charging. Good." : "Plug the phone into the charger before you leave."}
               </p>
             </div>
           </li>

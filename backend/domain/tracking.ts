@@ -8,10 +8,6 @@ import {
   ROUTE_DEVIATION_MS,
   LAG_THRESHOLD_M,
   MOVING_SPEED_KPH,
-  TRAFFIC_SLOW_SPEED_KPH,
-  TRAFFIC_JAM_SPEED_KPH,
-  TRAFFIC_SLOW_MS,
-  TRAFFIC_JAM_MS,
   type Fix,
   type Alert,
   type AlertType,
@@ -134,6 +130,7 @@ export function applyFix(s: RiderState, input: any, now: number) {
   } else if (v * 3.6 >= MOVING_SPEED_KPH) {
     s.motion = "MOVING";
     delete s.pause;
+    delete s.venue;
     s.wasMoving = true;
     delete s.stoppedSince;
     if (usable) {
@@ -164,27 +161,6 @@ export function evaluate(states: RiderState[], alerts: Alert[], now: number) {
         : now - s.fix.timestamp > FRESH_MS
           ? "STALE"
           : "ONLINE";
-  }
-  // Traffic monitor: slow but moving riders become SLOW, then JAMMED after sustained low speed.
-  for (const s of live) {
-    if (!fresh(s) || s.motion !== "MOVING" || s.speedKph === undefined) {
-      delete s.slowSince;
-      s.traffic = "CLEAR";
-      continue;
-    }
-    if (s.speedKph < TRAFFIC_SLOW_SPEED_KPH) {
-      s.slowSince ??= now;
-      const slowFor = now - s.slowSince;
-      s.traffic =
-        s.speedKph < TRAFFIC_JAM_SPEED_KPH && slowFor >= TRAFFIC_JAM_MS
-          ? "JAMMED"
-          : slowFor >= TRAFFIC_SLOW_MS
-            ? "SLOW"
-            : "CLEAR";
-    } else {
-      delete s.slowSince;
-      s.traffic = "CLEAR";
-    }
   }
   const matched = live.filter(
     (s) => fresh(s) && !s.pause && s.progress !== undefined,
@@ -225,6 +201,7 @@ export function evaluate(states: RiderState[], alerts: Alert[], now: number) {
       !s.pause &&
       !shared &&
       !incident &&
+      !s.venue &&
       moving > others.length / 2;
     const deviation =
       fresh(s) &&
@@ -260,6 +237,7 @@ export function evaluate(states: RiderState[], alerts: Alert[], now: number) {
             type === "SIGNAL_LOST" ||
             type === "FALLING_BEHIND" ||
             s.pause ||
+            !!s.venue ||
             s.motion === "MOVING" ||
             s.signalLost;
       // A pause, resumption or outage closes a stop episode. Stale GPS alone does not resolve it.

@@ -23,11 +23,19 @@ import {
   type Alert,
   type AlertEvidence,
   type GroupStatus,
+  type LatLng,
   type Snapshot,
   type SocketEvent,
 } from "../../shared/contract.ts";
 
 import { validateRoute, along } from "../domain/route.ts";
+import { fetchRoute } from "../domain/directions.ts";
+import {
+  fetchVenue,
+  VENUE_CHECK_AFTER_MS,
+  VENUE_RECHECK_MS,
+  type Venue,
+} from "../domain/places.ts";
 import {
   contact,
   convoy,
@@ -36,6 +44,7 @@ import {
 } from "../domain/intelligence.ts";
 import { choose, drive, sampleRoad } from "../domain/demo.ts";
 import { buildIntel } from "../domain/monitor.ts";
+import { refreshTripTraffic } from "../domain/traffic.ts";
 const id = () => randomBytes(12).toString("base64url");
 const secret = () => randomBytes(32).toString("base64url");
 const hash = (x: string) => createHash("sha256").update(x).digest("hex");
@@ -141,6 +150,9 @@ function snapshot(t: Trip): Snapshot {
   };
 }
 export class App {
+  private trafficBusy = new Set<string>();
+  private routeTried = new Map<string, number>();
+  private venueBusy = new Set<string>();
   constructor(
     public db: Store,
     public io: Transport,
@@ -304,6 +316,86 @@ export class App {
   }
   // Re-evaluate even when every phone has lost its connection.
   async tick(tripId: string) {
+    const current = await this.get(tripId).catch(() => undefined);
+    const key = process.env.GOOGLE_MAPS_API_KEY;
+    let traffic: Awaited<ReturnType<typeof refreshTripTraffic>> | undefined;
+    if (
+      current &&
+      current.status === "ACTIVE" &&
+      !current.demo &&
+      key &&
+      !this.trafficBusy.has(tripId)
+    ) {
+      this.trafficBusy.add(tripId);
+      try {
+        traffic = await refreshTripTraffic(current, key, Date.now());
+      } finally {
+        this.trafficBusy.delete(tripId);
+      }
+    }
+    // Route from the organizer's first fix to the destination address, once per ride.
+    let route: LatLng[] | undefined;
+    if (
+      current &&
+      current.status === "ACTIVE" &&
+      !current.demo &&
+      key &&
+      !current.route &&
+      current.destination?.trim() &&
+      Date.now() - (this.routeTried.get(tripId) ?? 0) > 60_000
+    ) {
+      const organizerId =
+        current.organizerId ??
+        current.members.find((m) => m.role === "ORGANIZER")?.participantId;
+      const org = current.states.find(
+        (s) => s.participantId === organizerId,
+      );
+      if (
+        org?.fix &&
+        org.sharing &&
+        !org.signalLost &&
+        Date.now() - org.fix.timestamp <= FRESH_MS
+      ) {
+        this.routeTried.set(tripId, Date.now());
+        route = await fetchRoute(key, org.fix, current.destination.trim());
+      }
+    }
+    // Google Places lookup for riders who stopped and did not move: a stop at a
+    // fuel station or restaurant is a planned pause, not an unexpected stop.
+    let venues: Map<string, Venue | undefined> | undefined;
+    if (
+      key &&
+      current &&
+      current.status === "ACTIVE" &&
+      !current.demo &&
+      !this.venueBusy.has(tripId)
+    ) {
+      const at = Date.now();
+      const due = current.states.filter(
+        (s) =>
+          s.sharing &&
+          !s.signalLost &&
+          !s.pause &&
+          s.motion === "STOPPED" &&
+          s.stoppedSince !== undefined &&
+          at - s.stoppedSince >= VENUE_CHECK_AFTER_MS &&
+          !!s.fix &&
+          at - s.fix.timestamp <= FRESH_MS &&
+          at - (s.venueCheckedAt ?? 0) >= VENUE_RECHECK_MS,
+      );
+      if (due.length) {
+        this.venueBusy.add(tripId);
+        try {
+          venues = new Map(
+            await Promise.all(
+              due.map(async (s) => [s.participantId, await fetchVenue(key, s.fix!)] as const),
+            ),
+          );
+        } finally {
+          this.venueBusy.delete(tripId);
+        }
+      }
+    }
     return this.update(tripId, (t) => {
       if (t.status !== "ACTIVE") return false;
       const now = Date.now();
@@ -312,9 +404,44 @@ export class App {
         drive(t, now);
         return true;
       }
+      let changed = false;
+      if (route) {
+        t.route = route;
+        changed = true;
+        for (const s of t.states) {
+          if (!s.fix) continue;
+          const evidence: { confidence?: number } = {};
+          s.progress = along(t.route, s.fix, evidence);
+          s.routeConfidence = evidence.confidence ?? 0;
+        }
+      }
+      if (venues) {
+        for (const s of t.states) {
+          if (!venues.has(s.participantId)) continue;
+          const v = venues.get(s.participantId);
+          if (v) s.venue = { ...v, at: now };
+          else delete s.venue;
+          s.venueCheckedAt = now;
+          changed = true;
+        }
+      }
+      if (traffic) {
+        for (const s of t.states) {
+          const hit = traffic.get(s.participantId);
+          if (!hit) continue;
+          if (s.traffic !== hit.level) {
+            s.traffic = hit.level;
+            changed = true;
+          }
+          if (s.trafficAt !== hit.at) {
+            s.trafficAt = hit.at;
+            changed = true;
+          }
+        }
+      }
       const prior = JSON.stringify([t.states, t.alerts]);
       evaluate(t.states, t.alerts, now);
-      return prior !== JSON.stringify([t.states, t.alerts]);
+      return changed || prior !== JSON.stringify([t.states, t.alerts]);
     });
   }
   auth(t: Trip, bearer: string) {

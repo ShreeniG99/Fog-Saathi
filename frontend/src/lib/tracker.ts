@@ -10,14 +10,16 @@ export type LocalFix = Fix & { course?: number };
 
 /**
  * Shares this phone's position while the page is open.
- * - A heartbeat every 15 s (well inside the 45 s lost-contact rule), even without GPS.
+ * - A heartbeat every 15 s (well inside the 90 s lost-contact rule), even without GPS.
  * - At most one fix every 4 s. Only the latest fix is kept; old fixes are never replayed,
  *   because the server rejects anything older than its freshness window anyway.
  */
 export class Tracker {
   private watchId?: number;
   private hbTimer?: ReturnType<typeof setInterval>;
+  private flushTimer?: ReturnType<typeof setInterval>;
   private lastSentAt = 0;
+  private lastWakeAt = 0;
   private latest?: LocationMessage;
   private prev?: LocalFix;
   running = false;
@@ -49,12 +51,15 @@ export class Tracker {
       );
     }
     this.hbTimer = setInterval(() => this.heartbeat(), HEARTBEAT_MS);
+    // Send a fix that arrived inside the 4 s throttle window without waiting for the next GPS event.
+    this.flushTimer = setInterval(() => this.flush(false), 1000);
   }
 
   stop() {
     this.running = false;
     if (this.watchId !== undefined) navigator.geolocation.clearWatch(this.watchId);
     clearInterval(this.hbTimer);
+    clearInterval(this.flushTimer);
     this.watchId = undefined;
   }
 
@@ -68,11 +73,20 @@ export class Tracker {
     });
   }
 
-  /** After a reconnect: opt in again, then send the newest fix if it is still fresh. */
+  /** After a reconnect or app switch: opt in again, send the newest fix, and ask for a fresh one. */
   resume() {
     if (!this.running) return;
     this.heartbeat();
     if (this.latest && Date.now() - this.latest.timestamp < 20_000) this.flush(true);
+    // The watch can be slow to wake after the page was hidden. Ask for one fresh fix now.
+    const now = Date.now();
+    if (now - this.lastWakeAt < 2_000) return;
+    this.lastWakeAt = now;
+    navigator.geolocation?.getCurrentPosition(
+      (p) => this.handle(p),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 },
+    );
   }
 
   private handle(p: GeolocationPosition) {

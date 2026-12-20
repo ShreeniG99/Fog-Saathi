@@ -175,6 +175,18 @@ svg { flex: none; }
 .live { min-height: 100dvh; background: var(--bg); }
 .map-area { position: relative; height: 54dvh; min-height: 340px; }
 .map-shell { position: absolute; inset: 0; z-index: 0; }
+.map-shell.picking .map { cursor: crosshair; }
+.map-tools {
+  position: absolute; z-index: 5; left: 12px; right: 12px; bottom: 100px;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  pointer-events: none;
+}
+.map-tools > * { pointer-events: auto; }
+.map-tools .pill-btn { background: rgba(10,10,10,0.85); }
+.pick-hint {
+  background: var(--neon); color: var(--ink); border-radius: 999px;
+  padding: 6px 12px; font-size: 13px; font-weight: 600;
+}
 .map { position: absolute; inset: 0; background: #0e0e0e; }
 .map-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; pointer-events: none; }
 .map-top {
@@ -238,6 +250,11 @@ svg { flex: none; }
   background: var(--ink); color: var(--text); border: 1px solid var(--line-2); border-radius: 8px;
   padding: 2px 8px; font: 600 11px var(--body); letter-spacing: 0.02em;
 }
+.pair-tag {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+  background: rgba(10,10,10,0.85); border: 1px solid #2c2c2c; border-radius: 6px;
+  padding: 1px 6px; font: 600 10px var(--body); color: var(--neon);
+}
 
 .sheet {
   position: relative; z-index: 2; margin-top: -24px;
@@ -262,6 +279,10 @@ svg { flex: none; }
 .stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: grid; gap: 2px; }
 .stats span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .stats b { font: 700 21px var(--display); letter-spacing: -0.01em; }
+.stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stats.four div { padding: 10px 8px; min-width: 0; }
+.stats.four span { font-size: 10px; letter-spacing: 0.03em; }
+.stats.four b { font-size: 17px; overflow-wrap: anywhere; }
 
 .notice { display: flex; gap: 10px; align-items: flex-start; text-align: left; background: var(--surface); border: 1px solid var(--line); color: #cfcfcb; border-radius: 16px; padding: 12px 14px; font-size: 14px; }
 .notice.warn { border-color: rgba(200,255,62,0.4); cursor: pointer; }
@@ -299,7 +320,8 @@ svg { flex: none; }
 .car .avatar { width: 44px; height: 44px; border: 2.5px solid var(--neon); color: var(--neon); background: var(--ink); }
 .car-name { font-size: 18px; font-weight: 600; }
 .you { margin-left: 8px; font-size: 11px; font-weight: 700; background: var(--text); color: var(--ink); border-radius: 6px; padding: 2px 6px; vertical-align: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
-.car-state { font: 600 16px var(--display); text-align: right; }
+.car-state { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font: 600 16px var(--display); text-align: right; }
+.gps-acc { font: 500 11px var(--body); color: #9a9a96; }
 .car.moving .car-state { color: var(--neon); }
 .car.traffic .car-state { color: #e8e8e4; }
 .car.stopped .avatar { background: var(--neon); color: var(--ink); }

@@ -3,10 +3,20 @@ import { createServer as secureServer } from "node:https";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import { App, parse, errorResult } from "../service/app.ts";
 import { Database } from "../data/sqlite.ts";
+
+// Load local .env key=value pairs when present. Real env vars take priority.
+try {
+  for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    process.env[m[1]] = m[2].trim().replace(/^['"]|['"]$/g, "");
+  }
+} catch {}
 
 const db = new Database(process.env.FOG_DB || "fogsaathi.sqlite"),
   clients = new Map<string, WebSocket>();

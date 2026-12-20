@@ -87,4 +87,6 @@ export type TripAction =
   | "ready"
   | "help"
   | "stop-sharing"
+  | "stops"
+  | `stops/${string}/remove`
   | `alerts/${string}/acknowledge`;

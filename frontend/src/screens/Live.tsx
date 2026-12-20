@@ -4,6 +4,7 @@ import type { Ride } from "../lib/useRide.ts";
 import { CHECK_IN_TYPES, riderView } from "../lib/convoy.ts";
 import { label, say } from "../lib/copy.ts";
 import { ago, metres, speed } from "../lib/format.ts";
+import { routeMetres } from "../../../shared/distance.ts";
 import { useAwake } from "../lib/wakelock.ts";
 import { Logo } from "../components/Brand.tsx";
 import { Icon } from "../components/Icon.tsx";
@@ -25,11 +26,11 @@ function headline(snap: Snapshot, meId: string, now: number) {
   const sharing = snap.riders.filter((r) => r.sharing);
   const fine = sharing.filter((r) => ["moving", "traffic", "paused"].includes(riderView(r, now)));
   if (sharing.length && fine.length === sharing.length)
-    return { tone: "ok", text: sharing.length === 1 ? "Watching your car" : `All ${sharing.length} cars together` };
+    return { tone: "ok", text: sharing.length === 1 ? "Watching your bike" : `All ${sharing.length} bikes together` };
   if (snap.convoy.stopped && !snap.convoy.moving) return { tone: "calm", text: "Group has stopped" };
   const halted = sharing.filter((r) => r.participantId !== meId && riderView(r, now) === "stopped");
   if (halted.length === 1) return { tone: "warn", text: `${halted[0].name} has stopped` };
-  if (halted.length > 1) return { tone: "warn", text: `${halted.length} cars have stopped` };
+  if (halted.length > 1) return { tone: "warn", text: `${halted.length} bikes have stopped` };
   return { tone: "calm", text: "Watching your group" };
 }
 
@@ -40,7 +41,25 @@ export function Live({ ride, snap }: { ride: Ride; snap: Snapshot }) {
   const serverNow = ride.serverNow();
   const awake = useAwake();
   const [menu, setMenu] = useState(false);
+  const [pick, setPick] = useState<"break" | "fuel" | null>(null);
   const name = (id: string) => snap.riders.find((r) => r.participantId === id)?.name ?? "A member";
+  const routeM = snap.route?.length ? routeMetres(snap.route) : undefined;
+  const leftM =
+    mine?.progress !== undefined && routeM !== undefined
+      ? Math.max(0, routeM - mine.progress)
+      : undefined;
+
+  function placeStop(latitude: number, longitude: number) {
+    if (!pick) return;
+    const mode = pick;
+    setPick(null);
+    void ride.act("stops", {
+      kind: mode === "fuel" ? "FUEL" : "BREAK",
+      label: mode === "fuel" ? "Fuel stop" : "Break stop",
+      latitude,
+      longitude,
+    });
+  }
 
   const myCheck = snap.alerts.find(
     (a) => a.participantId === me && !a.acknowledgedAt && CHECK_IN_TYPES.includes(a.type),
@@ -63,7 +82,10 @@ export function Live({ ride, snap }: { ride: Ride; snap: Snapshot }) {
           alerts={snap.alerts}
           route={snap.route}
           stops={snap.stops}
+          pairs={snap.intel?.pairs}
           now={serverNow}
+          picking={!!pick}
+          onPick={placeStop}
         />
         <header className="map-top">
           <span className="map-brand">
@@ -75,8 +97,41 @@ export function Live({ ride, snap }: { ride: Ride; snap: Snapshot }) {
             <Icon name={menu ? "close" : "more"} size={18} />
           </button>
         </header>
+        {isOrganizer && !snap.demo && snap.status === "ACTIVE" && (
+          <div className="map-tools">
+            {pick ? (
+              <>
+                <span className="pick-hint">
+                  Tap the map to place the {pick === "fuel" ? "fuel" : "break"} stop
+                </span>
+                <button className="pill-btn" onClick={() => setPick(null)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="pill-btn" onClick={() => setPick("break")}>
+                  Break stop
+                </button>
+                <button className="pill-btn" onClick={() => setPick("fuel")}>
+                  Fuel stop
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {menu && (
           <div className="menu">
+            {isOrganizer &&
+              snap.stops.map((s) => (
+                <button
+                  key={s.id}
+                  className="btn ghost"
+                  onClick={() => ride.act(`stops/${s.id}/remove`)}
+                >
+                  Remove {s.label}
+                </button>
+              ))}
             {isOrganizer ? (
               <button className="btn danger" onClick={() => confirm("End the ride for everyone?") && ride.act("end")}>
                 End ride for everyone
@@ -127,7 +182,7 @@ export function Live({ ride, snap }: { ride: Ride; snap: Snapshot }) {
           <button className="notice warn" onClick={ride.clearPausedFor}>
             <Icon name="alert" size={18} />
             <span>
-              Tracking paused for {ago(ride.pausedFor)} while FogSaathi was hidden. Keep this page on screen.
+              Location was not sent for {ago(ride.pausedFor)} while the page was hidden. Tracking is back on. Keep this page on screen.
             </span>
           </button>
         )}
@@ -149,17 +204,21 @@ export function Live({ ride, snap }: { ride: Ride; snap: Snapshot }) {
           </div>
         </div>
 
-        <div className="stats">
+        <div className="stats four">
           <div>
             <span>Your speed</span>
             <b>{snap.demo ? speed(mine?.speedKph) : mine?.pause ? (mine.pause === "fuel" ? "Fuel" : "Break") : speed(mySpeed)}</b>
+          </div>
+          <div>
+            <span>Distance left</span>
+            <b>{metres(leftM)}</b>
           </div>
           <div>
             <span>Group spread</span>
             <b>{metres(spread)}</b>
           </div>
           <div>
-            <span>Cars</span>
+            <span>Bikes</span>
             <b>{snap.riders.length}</b>
           </div>
         </div>

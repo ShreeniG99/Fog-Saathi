@@ -25,7 +25,7 @@ export function Ended({ snap }: { snap: Snapshot }) {
           )}
           <div>
             <b>{snap.riders.length}</b>
-            <span>{snap.riders.length === 1 ? "car" : "cars"}</span>
+            <span>{snap.riders.length === 1 ? "bike" : "bikes"}</span>
           </div>
           <div>
             <b>{handled}</b>

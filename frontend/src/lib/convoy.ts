@@ -17,6 +17,8 @@ export function riderView(r: SnapshotRider, now: number): RiderView {
   if (!r.sharing) return "waiting";
   if (r.signalLost || r.connection === "OFFLINE") return "lost";
   if (r.pause) return "paused";
+  // A stop at a fuel station or restaurant is treated as a planned pause.
+  if (r.venue && r.motion === "STOPPED") return "paused";
   if (!r.fix || now - r.fix.timestamp > FRESH_MS || r.connection === "STALE") return "stale";
   if (r.motion === "STOPPED") return "stopped";
   if (r.traffic === "JAMMED" || r.traffic === "SLOW") return "traffic";
@@ -119,7 +121,7 @@ export function findStoppedAhead(opts: {
   const out: StoppedAhead[] = [];
   for (const r of riders) {
     if (r.participantId === meId) continue;
-    if (!r.sharing || r.signalLost || r.pause || !r.fix || r.motion !== "STOPPED") continue;
+    if (!r.sharing || r.signalLost || r.pause || r.venue || !r.fix || r.motion !== "STOPPED") continue;
     if (serverNow - r.fix.timestamp > FRESH_MS) continue;
     if (r.stoppedSince === undefined || serverNow - r.stoppedSince < STOPPED_AHEAD_MS) continue;
     const d = distance(fix, r.fix);
