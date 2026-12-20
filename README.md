@@ -61,7 +61,7 @@ The same code has two modes.
 - **EventBridge** runs every minute and sends one **SQS** message per active ride to the tick Lambda. SQS has a dead-letter queue. The tick Lambda checks silence, stops, traffic, routes and escalation.
 - **SNS + CloudWatch alarms** notify the operator of errors. Emergency SMS is simulated and shown in the UI; no real SMS is sent.
 
-The AWS timer runs once a minute, so silence and stop checks for disconnected riders can be up to one minute late. Riders with an open WebSocket get checks on every heartbeat or location message.
+The AWS timer runs once a minute, so silence and stop checks for disconnected riders can be up to one minute late. Riders with an open WebSocket get checks on every heartbeat or location message. The venue check (Google Places) also runs from the WebSocket handler just before a stop alert would fire, so a stop at a fuel station stays a planned pause on AWS too. Demo rides poll once per second, so the demo moves at normal speed on AWS.
 
 ## Run locally
 
@@ -82,25 +82,49 @@ To use live Google traffic, route and venue check, create `.env` with your key a
 
 ## Deploy to AWS
 
-Prerequisites: AWS CLI with credentials, AWS SAM CLI, Node.js.
+Prerequisites: AWS CLI with credentials (`aws sts get-caller-identity` must work), AWS SAM CLI, Node.js 22+.
+
+One command builds everything, deploys the backend stack and uploads the website:
+
+```sh
+GOOGLE_MAPS_API_KEY="your key" npm run deploy
+```
+
+Without a key, run `npm run deploy` alone. The script `scripts/deploy.sh` runs these steps:
+
+1. `npm ci` and `npm run build`. This writes `dist/aws/` (six Lambda bundles) and `dist/site/` (the React website).
+2. `sam deploy` creates or updates the stack `fogsaathi` in `ap-south-1` from `template.yaml`. It uploads `dist/aws/` as the code for every Lambda.
+3. `aws s3 sync dist/site` uploads the website to the site bucket.
+4. It prints the CloudFront URL.
+
+You can also run the steps by hand:
 
 ```sh
 npm ci
 npm run build
 sam deploy --guided
-```
-
-Use stack name `fogsaathi`, region `ap-south-1`, and set `AlarmEmail` for alarm mail. Set `GoogleMapsApiKey` to turn on live traffic, route and venue check in AWS. The included `samconfig.toml` holds these defaults.
-
-Upload the website:
-
-```sh
 BUCKET=$(aws cloudformation describe-stacks --stack-name fogsaathi --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
 aws s3 sync dist/site s3://$BUCKET --delete
 aws cloudformation describe-stacks --stack-name fogsaathi --query "Stacks[0].Outputs[?OutputKey=='SiteUrl'].OutputValue" --output text
 ```
 
-Open the printed CloudFront URL. The website must be in the same region as the stack.
+Use stack name `fogsaathi`, region `ap-south-1`, and set `AlarmEmail` for alarm mail. Set `GoogleMapsApiKey` to turn on live traffic, route and venue check in AWS. The included `samconfig.toml` holds these defaults. Open the printed CloudFront URL. The website must be in the same region as the stack. To delete everything, run `sam delete --stack-name fogsaathi --region ap-south-1`.
+
+### What the backend deploy creates
+
+| Backend part | AWS resource | Job |
+| --- | --- | --- |
+| `HttpFunction` (`http.handler`) | API Gateway HTTP API | All `/api/*` calls: create and join rides, tickets, stops, alerts, help, end ride |
+| `WsConnectFunction`, `WsDisconnectFunction`, `WsMessageFunction` | API Gateway WebSocket API, stage `prod` | One-use ticket check on connect, live location, heartbeat, motion events, snapshot push |
+| `ScheduleFunction` (`schedule.handler`) | EventBridge rule every 1 minute | Finds ACTIVE rides in the `ActiveRidesIndex` index and sends one SQS message per ride |
+| `TickFunction` (`tick.handler`) | SQS `TickQueue` with dead-letter queue `TickDlq` | Runs the engine for that ride: stops, silence, escalation, Google route, traffic and venue check |
+| `RidesTable` | DynamoDB (on-demand, SSE, point-in-time recovery, TTL) | One versioned JSON record per ride, plus sockets and tickets |
+| `AlarmTopic` | SNS topic + CloudWatch alarms | Alerts on Lambda errors and dead-letter queue messages |
+| `SiteBucket`, `SiteDistribution` | S3 + CloudFront | Serves the website and forwards `/api/*` and `/ws` to the APIs |
+
+The backend gets `TABLE_NAME`, `WS_ENDPOINT` and `GOOGLE_MAPS_API_KEY` from the SAM template. No `.env` file is used on AWS. IAM is scoped per function: the HTTP and WebSocket functions can only touch the table items and connections they need.
+
+To deploy only the backend after a backend change, run `npm run build` then `sam deploy`. To deploy only a website change, run `npm run build` then `aws s3 sync dist/site s3://<SiteBucketName> --delete`.
 
 ## Tests and checks
 

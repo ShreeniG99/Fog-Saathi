@@ -173,6 +173,19 @@ export function useRide(tripId: string) {
     };
   }, [tripId, session, apply]);
 
+  // Demo rides move on the server timer. The AWS timer runs once a minute, so the
+  // page asks for a fresh snapshot each second while a demo ride is active.
+  useEffect(() => {
+    if (!snap?.demo || snap.status !== "ACTIVE" || !session) return;
+    const t = setInterval(() => {
+      api
+        .getTrip(tripId, session.token)
+        .then(apply)
+        .catch(() => {});
+    }, 1000);
+    return () => clearInterval(t);
+  }, [snap?.demo, snap?.status, tripId, session, apply]);
+
   // A 1 s clock for countdowns, plus the stopped-ahead check.
   useEffect(() => {
     const t = setInterval(() => {

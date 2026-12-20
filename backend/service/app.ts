@@ -20,6 +20,7 @@ import {
 } from "../domain/tracking.ts";
 import {
   FRESH_MS,
+  STOP_MS,
   type Alert,
   type AlertEvidence,
   type GroupStatus,
@@ -148,6 +149,22 @@ function snapshot(t: Trip): Snapshot {
       };
     }),
   };
+}
+function applyVenues(
+  states: Trip["states"],
+  venues: Map<string, Venue | undefined>,
+  now: number,
+) {
+  let changed = false;
+  for (const s of states) {
+    if (!venues.has(s.participantId)) continue;
+    const v = venues.get(s.participantId);
+    if (v) s.venue = { ...v, at: now };
+    else delete s.venue;
+    s.venueCheckedAt = now;
+    changed = true;
+  }
+  return changed;
 }
 export class App {
   private trafficBusy = new Set<string>();
@@ -362,40 +379,8 @@ export class App {
     }
     // Google Places lookup for riders who stopped and did not move: a stop at a
     // fuel station or restaurant is a planned pause, not an unexpected stop.
-    let venues: Map<string, Venue | undefined> | undefined;
-    if (
-      key &&
-      current &&
-      current.status === "ACTIVE" &&
-      !current.demo &&
-      !this.venueBusy.has(tripId)
-    ) {
-      const at = Date.now();
-      const due = current.states.filter(
-        (s) =>
-          s.sharing &&
-          !s.signalLost &&
-          !s.pause &&
-          s.motion === "STOPPED" &&
-          s.stoppedSince !== undefined &&
-          at - s.stoppedSince >= VENUE_CHECK_AFTER_MS &&
-          !!s.fix &&
-          at - s.fix.timestamp <= FRESH_MS &&
-          at - (s.venueCheckedAt ?? 0) >= VENUE_RECHECK_MS,
-      );
-      if (due.length) {
-        this.venueBusy.add(tripId);
-        try {
-          venues = new Map(
-            await Promise.all(
-              due.map(async (s) => [s.participantId, await fetchVenue(key, s.fix!)] as const),
-            ),
-          );
-        } finally {
-          this.venueBusy.delete(tripId);
-        }
-      }
-    }
+    const venues =
+      key && current ? await this.lookupVenues(tripId, current, key) : undefined;
     return this.update(tripId, (t) => {
       if (t.status !== "ACTIVE") return false;
       const now = Date.now();
@@ -415,16 +400,7 @@ export class App {
           s.routeConfidence = evidence.confidence ?? 0;
         }
       }
-      if (venues) {
-        for (const s of t.states) {
-          if (!venues.has(s.participantId)) continue;
-          const v = venues.get(s.participantId);
-          if (v) s.venue = { ...v, at: now };
-          else delete s.venue;
-          s.venueCheckedAt = now;
-          changed = true;
-        }
-      }
+      if (venues) changed = applyVenues(t.states, venues, now) || changed;
       if (traffic) {
         for (const s of t.states) {
           const hit = traffic.get(s.participantId);
@@ -442,6 +418,72 @@ export class App {
       const prior = JSON.stringify([t.states, t.alerts]);
       evaluate(t.states, t.alerts, now);
       return changed || prior !== JSON.stringify([t.states, t.alerts]);
+    });
+  }
+  // Ask Google Places about riders who stopped long enough to need a venue check.
+  private async lookupVenues(tripId: string, current: Trip, key: string) {
+    if (
+      current.status !== "ACTIVE" ||
+      current.demo ||
+      this.venueBusy.has(tripId)
+    )
+      return undefined;
+    const at = Date.now();
+    const due = current.states.filter(
+      (s) =>
+        s.sharing &&
+        !s.signalLost &&
+        !s.pause &&
+        s.motion === "STOPPED" &&
+        s.stoppedSince !== undefined &&
+        at - s.stoppedSince >= VENUE_CHECK_AFTER_MS &&
+        !!s.fix &&
+        at - s.fix.timestamp <= FRESH_MS &&
+        at - (s.venueCheckedAt ?? 0) >= VENUE_RECHECK_MS,
+    );
+    if (!due.length) return undefined;
+    this.venueBusy.add(tripId);
+    try {
+      return new Map(
+        await Promise.all(
+          due.map(async (s) => [s.participantId, await fetchVenue(key, s.fix!)] as const),
+        ),
+      );
+    } finally {
+      this.venueBusy.delete(tripId);
+    }
+  }
+  // Called on AWS from the WebSocket handler: the timer ticks once a minute, so a
+  // rider who stops at a fuel station between ticks gets the venue check at once.
+  async venueGuard(tripId: string) {
+    const key = process.env.GOOGLE_MAPS_API_KEY;
+    if (!key) return;
+    const current = await this.get(tripId).catch(() => undefined);
+    if (!current) return;
+    const venues = await this.lookupVenues(tripId, current, key);
+    if (!venues) return;
+    await this.update(tripId, (t) => {
+      if (t.status !== "ACTIVE" || t.demo) return false;
+      const now = Date.now();
+      let changed = false;
+      for (const s of t.states) {
+        if (!venues.has(s.participantId)) continue;
+        // Only apply if this rider is still stopped at the checked place.
+        if (
+          s.motion !== "STOPPED" ||
+          s.pause ||
+          s.stoppedSince === undefined ||
+          !s.fix ||
+          now - s.fix.timestamp > FRESH_MS
+        )
+          continue;
+        const v = venues.get(s.participantId);
+        if (v) s.venue = { ...v, at: now };
+        else delete s.venue;
+        s.venueCheckedAt = now;
+        changed = true;
+      }
+      return changed;
     });
   }
   auth(t: Trip, bearer: string) {
@@ -616,6 +658,12 @@ export class App {
     const first = await this.get(tripId);
     const person = this.auth(first, auth);
     if (method === "GET") {
+      // Demo rides advance on the server timer. On AWS the timer runs once a minute,
+      // so the demo page polls and the server steps the demo on each request.
+      if (!action && first.demo && first.status === "ACTIVE") {
+        await this.tick(tripId).catch(() => {});
+        return snapshot(await this.get(tripId));
+      }
       if (!action) return snapshot(first);
       if (action === "/participants") return snapshot(first).riders;
       if (action === "/alerts") return first.alerts;
@@ -825,6 +873,7 @@ export class App {
       member(t);
       return this.io.push(connectionId, snapshot(t));
     }
+    let venueDue = false;
     await this.update(tripId, (t) => {
       member(t);
       check(!t.demo, 403, "Simulation only.");
@@ -857,6 +906,13 @@ export class App {
       check(s, 409, "Enable location sharing first.");
       const priorTime = s.fix?.timestamp;
       const changed = applyFix(s, data, Date.now());
+      // Before the stop alert fires, ask Google Places if the rider is at a venue.
+      // Local mode checks every second in tick; this helps AWS where tick is per minute.
+      venueDue =
+        s.motion === "STOPPED" &&
+        s.stoppedSince !== undefined &&
+        Date.now() - s.stoppedSince >= STOP_MS - 10_000 &&
+        Date.now() - (s.venueCheckedAt ?? 0) >= VENUE_RECHECK_MS;
       if (changed) {
         const evidence: { nearest?: number; confidence?: number } = {};
         s.progress = along(t.route, s.fix!, evidence);
@@ -873,6 +929,8 @@ export class App {
       }
       return changed;
     });
+    if (venueDue && process.env.GOOGLE_MAPS_API_KEY)
+      await this.venueGuard(tripId).catch(() => {});
   }
 }
 export function parse(body: string) {

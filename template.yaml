@@ -11,7 +11,7 @@ Parameters:
     Type: String
     Default: ""
     NoEcho: true
-    Description: Optional Google Maps Platform API key with Routes API enabled for live traffic.
+    Description: Optional Google Maps Platform API key. Enable Routes API (route and traffic) and Places API (New) (fuel station and rest spot check).
 
 Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
@@ -323,7 +323,7 @@ Resources:
     Properties:
       CodeUri: dist/aws/
       Handler: tick.handler
-      Timeout: 60
+      Timeout: 50
       Policies:
         - Statement:
             - Effect: Allow
