@@ -483,7 +483,9 @@ Resources:
       OriginRequestPolicyConfig:
         Name: !Sub "${AWS::StackName}-edge-origin"
         HeadersConfig:
-          HeaderBehavior: allViewerExceptHostHeader
+          HeaderBehavior: allExcept
+          Headers:
+            - Host
         CookiesConfig:
           CookieBehavior: all
         QueryStringsConfig:

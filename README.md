@@ -82,15 +82,19 @@ To use live Google traffic, route and venue check, create `.env` with your key a
 
 ## Deploy to AWS
 
-Prerequisites: AWS CLI with credentials (`aws sts get-caller-identity` must work), AWS SAM CLI, Node.js 22+.
+Prerequisites: AWS CLI, AWS SAM CLI, Node.js 22+, and a named AWS profile `fogsaathi` for the target account. Keep the unrelated `default` profile untouched.
+
+For IAM Identity Center, run `aws configure sso --profile fogsaathi` and `aws sso login --profile fogsaathi`. For an IAM access key, run `aws configure --profile fogsaathi`. Never put keys in the repository. Verify the target account with `aws sts get-caller-identity --profile fogsaathi --region ap-south-1` and record its 12-digit account ID. The deployment script requires `EXPECTED_AWS_ACCOUNT_ID` and stops if the profile points to a different account.
+
+On Windows PowerShell, after verifying the account, run `$env:EXPECTED_AWS_ACCOUNT_ID = 'your 12-digit account ID'` and then `powershell -ExecutionPolicy Bypass -File scripts/deploy.ps1`. This validates the SAM template, shows a CloudFormation change set for confirmation, and uploads the site after the stack succeeds.
 
 One command builds everything, deploys the backend stack and uploads the website:
 
 ```sh
-GOOGLE_MAPS_API_KEY="your key" npm run deploy
+EXPECTED_AWS_ACCOUNT_ID="your 12-digit account ID" GOOGLE_MAPS_API_KEY="your key" npm run deploy
 ```
 
-Without a key, run `npm run deploy` alone. The script `scripts/deploy.sh` runs these steps:
+Without a Google key, omit `GOOGLE_MAPS_API_KEY`. Set `EXPECTED_AWS_ACCOUNT_ID` every time. The script `scripts/deploy.sh` runs these steps:
 
 1. `npm ci` and `npm run build`. This writes `dist/aws/` (six Lambda bundles) and `dist/site/` (the React website).
 2. `sam deploy` creates or updates the stack `fogsaathi` in `ap-south-1` from `template.yaml`. It uploads `dist/aws/` as the code for every Lambda.
@@ -102,7 +106,7 @@ You can also run the steps by hand:
 ```sh
 npm ci
 npm run build
-sam deploy --guided
+sam deploy --guided --profile fogsaathi --region ap-south-1
 BUCKET=$(aws cloudformation describe-stacks --stack-name fogsaathi --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue" --output text)
 aws s3 sync dist/site s3://$BUCKET --delete
 aws cloudformation describe-stacks --stack-name fogsaathi --query "Stacks[0].Outputs[?OutputKey=='SiteUrl'].OutputValue" --output text
